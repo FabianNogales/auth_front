@@ -1,22 +1,16 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery } from "@tanstack/react-query";
+import { useSessionStore } from "../../authentication/hooks/useSessionStore.ts";
+import { sessionHeaders } from "../../authentication/services/sessionHeaders.ts";
+import { ticketsService } from "../services/ticketsService.ts";
 
-import { ticketsService } from '../services/ticketsService.ts'
-import { useBasicCredentials } from './useBasicCredentials.ts'
-
-export const ticketsQueryKey = ['tickets'] as const
+export const ticketsQueryKey = ["tickets"] as const;
 
 export function useTickets() {
-  const credentials = useBasicCredentials()
+  const isAuthenticated = useSessionStore((state) => state.mechanism !== null);
 
   return useQuery({
     queryKey: ticketsQueryKey,
-    queryFn: () => {
-      if (credentials === null) {
-        return Promise.reject(new Error('No hay una sesión activa.'))
-      }
-
-      return ticketsService.list(credentials)
-    },
-    enabled: credentials !== null,
-  })
+    queryFn: () => ticketsService.list(sessionHeaders()),
+    enabled: isAuthenticated,
+  });
 }
