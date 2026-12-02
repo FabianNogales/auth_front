@@ -1,3 +1,6 @@
+import { oauthService } from "../../features/authentication/services/oauthService.ts";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useRevokeJwt } from "../../features/authentication/hooks/useRevokeJwt.ts";
@@ -52,6 +55,16 @@ export function WorkspaceLayout() {
   const logout = useSessionStore((state) => state.logout);
   const jwtToken = useSessionStore((state) => state.jwtToken);
   const revokeJwt = useRevokeJwt();
+  const revokeOAuth = useMutation({
+    mutationFn: (token: string) => oauthService.revokeToken(token),
+    onSuccess: () => logout(),
+    onError: () => {
+      toast.error(
+        "Se cerró el acceso local, pero no se confirmó la revocación en el servidor.",
+      );
+      logout();
+    },
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   const isAdmin = sessionPermissions.includes("ADMIN");
 
@@ -105,6 +118,11 @@ export function WorkspaceLayout() {
    * redirige al login.
    */
   const handleLogout = () => {
+    const token = useSessionStore.getState().oauthSession?.access_token;
+    if (mechanism === "OAUTH2" && token) {
+      revokeOAuth.mutate(token);
+      return;
+    }
     if (mechanism === "JWT" && jwtToken !== null) {
       revokeJwt.mutate(jwtToken);
       return;
@@ -250,7 +268,7 @@ export function WorkspaceLayout() {
               type="button"
               className={styles.logoutButton}
               onClick={handleLogout}
-              disabled={revokeJwt.isPending}
+              disabled={revokeJwt.isPending || revokeOAuth.isPending}
             >
               <svg
                 width="16"

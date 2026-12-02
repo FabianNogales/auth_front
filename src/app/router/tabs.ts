@@ -25,6 +25,13 @@ export interface LabTab {
 }
 
 export const LAB_TABS: LabTab[] = [
+  {
+    path: "/sesion/oauth",
+    label: "Mi sesión OAuth",
+    section: "CREDENCIALES",
+    icon: "shield",
+    mechanisms: ["OAUTH2"],
+  },
   { path: "/", label: "Inicio", section: "GENERAL", icon: "home" },
   { path: "/perfil", label: "Perfil", section: "GENERAL", icon: "user" },
 
