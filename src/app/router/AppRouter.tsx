@@ -1,3 +1,5 @@
+import { OAuthLoginPage } from "../../features/authentication/pages/OAuthLoginPage.tsx";
+import { OAuthSessionPage } from "../../features/authentication/pages/OAuthSessionPage.tsx";
 import { RouterProvider, createBrowserRouter } from "react-router";
 
 import { ProtectedRoute } from "../../features/authentication/components/ProtectedRoute.tsx";
@@ -30,6 +32,7 @@ import { DashboardPage } from "../../features/experiments/pages/DashboardPage.ts
 import { ChangeRolePage } from "../../features/experiments/pages/ChangeRolePage.tsx";
 
 const router = createBrowserRouter([
+  { path: "/login/oauth", element: <OAuthLoginPage /> },
   {
     path: "/login",
     element: <LoginHubPage />,
@@ -50,9 +53,20 @@ const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
-      { path: "experimentos", element: <ProtectedRoute permissions={["ADMIN"]}><ExperimentsPage /></ProtectedRoute> },
+      { path: "sesion/oauth", element: <OAuthSessionPage /> },
+      {
+        path: "experimentos",
+        element: (
+          <ProtectedRoute permissions={["ADMIN"]}>
+            <ExperimentsPage />
+          </ProtectedRoute>
+        ),
+      },
       { path: "solicitudes/configurar", element: <ProtectedRequestPage /> },
-      { path: "experimentos/revocacion", element: <RevocationComparisonPage /> },
+      {
+        path: "experimentos/revocacion",
+        element: <RevocationComparisonPage />,
+      },
       { path: "roles/crear", element: <CreateRolePage /> },
       { path: "roles/permisos", element: <RolePermissionsPage /> },
       { path: "roles/:name/permisos", element: <RolePermissionsPage /> },
@@ -71,9 +85,30 @@ const router = createBrowserRouter([
       { path: "tickets/nuevo", element: <CreateTicketPage /> },
       { path: "tickets/:ticketId", element: <TicketDetailPage /> },
 
-      { path: "experimentos/comparacion", element: <ProtectedRoute permissions={["ADMIN"]}><ExperimentComparisonPage /></ProtectedRoute> },
-      { path: "experimentos/dashboard", element: <ProtectedRoute permissions={["ADMIN"]}><DashboardPage /></ProtectedRoute> },
-      { path: "experimentos/cambiar-rol", element: <ProtectedRoute permissions={["ADMIN"]}><ChangeRolePage /></ProtectedRoute> },
+      {
+        path: "experimentos/comparacion",
+        element: (
+          <ProtectedRoute permissions={["ADMIN"]}>
+            <ExperimentComparisonPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "experimentos/dashboard",
+        element: (
+          <ProtectedRoute permissions={["ADMIN"]}>
+            <DashboardPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "experimentos/cambiar-rol",
+        element: (
+          <ProtectedRoute permissions={["ADMIN"]}>
+            <ChangeRolePage />
+          </ProtectedRoute>
+        ),
+      },
       {
         index: true,
         element: (

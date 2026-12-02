@@ -26,6 +26,14 @@ interface SessionState {
    * /users/me). Solo UI: el backend autoriza por request vía AuthorizeAction.
    */
   permissions: string[];
+  oauthSession: (OAuthTokenPair & { expiresAt: number }) | null;
+  loginOAuth: (
+    pair: OAuthTokenPair,
+    user: LabUser,
+    roles: string[],
+    permissions: string[],
+  ) => void;
+  renewOAuthSession: (pair: OAuthTokenPair, expectedToken: string) => void;
   loginBasic: (email: string, password: string, user: LabUser) => void;
   loginJwt: (token: string, user: LabUser) => void;
   setApiKey: (key: string) => void;
@@ -39,6 +47,7 @@ interface SessionState {
 }
 
 const initialSession: {
+  oauthSession: (OAuthTokenPair & { expiresAt: number }) | null;
   mechanism: AuthenticationMethod | null;
   basicEmail: string | null;
   basicPassword: string | null;
@@ -50,6 +59,7 @@ const initialSession: {
   roles: string[];
   permissions: string[];
 } = {
+  oauthSession: null,
   mechanism: null,
   basicEmail: null,
   basicPassword: null,
@@ -69,6 +79,28 @@ const initialSession: {
 export const useSessionStore = create<SessionState>()((set) => ({
   ...initialSession,
 
+  loginOAuth: (pair, user, roles, permissions) => {
+    queryClient.clear();
+    set({
+      ...initialSession,
+      mechanism: "OAUTH2",
+      user,
+      roles,
+      permissions,
+      oauthSession: { ...pair, expiresAt: Date.now() + pair.expires_in * 1000 },
+    });
+  },
+  renewOAuthSession: (pair, expectedToken) =>
+    set((state) =>
+      state.oauthSession?.access_token === expectedToken
+        ? {
+            oauthSession: {
+              ...pair,
+              expiresAt: Date.now() + pair.expires_in * 1000,
+            },
+          }
+        : {},
+    ),
   loginBasic: (email, password, user) =>
     set({
       ...initialSession,
