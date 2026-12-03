@@ -70,11 +70,11 @@ export function useExperimentExecution() {
         if (isBatteryResult(result)) {
           if (result.failures.length === 0) {
             toast.success(
-              `Batería completada: ${result.metrics.length} métricas registradas`,
+              `Mapa completada: ${result.metrics.length} métricas registradas`,
             );
           } else {
             toast.warning(
-              `Batería completada con ${result.failures.length} código(s) inesperado(s). Revisá el detalle.`,
+              `Mapa completada con ${result.failures.length} código(s) inesperado(s). Revisá el detalle.`,
             );
           }
           if (result.isBasic) {

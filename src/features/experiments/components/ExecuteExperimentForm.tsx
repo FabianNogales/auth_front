@@ -103,8 +103,8 @@ export function ExecuteExperimentForm({
             )}
             <option value="battery">
               {experiment.mechanism === "basic"
-                ? "⭐ Batería completa (36 métricas, 3 cambios de rol, sin revocación)"
-                : "⭐ Batería completa (48 métricas, 3 cambios de rol + revoke)"}
+                ? "Mapa completa (36 métricas, 3 cambios de rol, sin revocación)"
+                : "Mapa completa (48 métricas, 3 cambios de rol + revoke)"}
             </option>
           </select>
         </div>
