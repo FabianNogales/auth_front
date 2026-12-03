@@ -1,89 +1,90 @@
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-import type { ExperimentCredential } from "../services/experimentExecution.ts";
+import { useEffect, useState } from "react";
+import { useLabCredential } from "../hooks/useLabCredential.ts";
+import { ExperimentPasswordPrompt } from "./ExperimentPasswordPrompt.tsx";
 import type { Experiment } from "../types/experiment.ts";
-import { mechanismLabel } from "../constants/experiments.ts";
+import type { LabUser } from "../../authentication/types/auth.ts";
+import type { ExperimentCredential } from "../services/experimentExecution.ts";
 import styles from "../pages/ExperimentsPage.module.css";
-import { useState } from "react";
 
-type Scenario = "authentication" | "revocation" | "battery";
+export type Scenario = "authentication" | "revocation" | "battery";
 
 export function ExecuteExperimentForm({
   experiment,
-  email,
+  testUser,
   busy,
   onRun,
   onCancel,
 }: {
   experiment: Experiment;
-  email: string;
+  testUser: LabUser | null;
   busy: boolean;
   onRun: (credential: ExperimentCredential) => Promise<boolean>;
   onCancel: () => void;
 }) {
   const [scenario, setScenario] = useState<Scenario>("authentication");
-  const schema = z
-    .object({
-      email: z.string(),
-      secret: z
-        .string()
-        .min(1, "Debe proporcionar la credencial del usuario de prueba"),
-    })
-    .superRefine((value, context) => {
-      if (
-        experiment.mechanism === "basic" &&
-        !z.email().safeParse(value.email.trim()).success
-      )
-        context.addIssue({
-          code: "custom",
-          path: ["email"],
-          message: "Debe proporcionar un correo válido",
-        });
-      if (experiment.mechanism !== "basic" && !value.secret.trim())
-        context.addIssue({
-          code: "custom",
-          path: ["secret"],
-          message: "Debe proporcionar la credencial del usuario de prueba",
-        });
-    });
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<ExperimentCredential>({
-    resolver: zodResolver(schema),
-    defaultValues: { email, secret: "" },
-  });
-  const pending = busy || isSubmitting;
-  const secretLabel =
-    experiment.mechanism === "basic"
-      ? "Contraseña del usuario de prueba"
-      : experiment.mechanism === "api_key"
-        ? "API Key del usuario de prueba"
-        : experiment.mechanism === "jwt"
-          ? "JWT del usuario de prueba"
-          : "Access token OAuth del usuario de prueba";
+  const lab = useLabCredential(experiment, testUser);
+  useEffect(() => {
+    if (testUser === null) return;
+    void lab.generate();
+    // lab.generate está memoizado por (experimentId, testUserId, mechanism)
+    // y tiene inFlightRef: llamarlo 2 veces no duplica la request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [experiment.id, testUser?.id]);
+
+  const pending = busy || lab.pending;
+  const canStart = lab.credential !== null && !pending && !lab.needsPassword;
+
   return (
     <form
       className={styles.form}
       noValidate
       autoComplete="off"
-      onSubmit={handleSubmit(async (values) => {
-        try {
-          await onRun({ ...values, scenario });
-        } finally {
-          reset({ email, secret: "" });
-        }
-      })}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!canStart || lab.credential === null) return;
+        void onRun({
+          email: lab.credential.email,
+          secret: lab.credential.secret,
+          scenario,
+        });
+      }}
     >
       <h2>Ejecutar: {experiment.name}</h2>
       <p className={styles.hint}>
-        {mechanismLabel(experiment.mechanism)} · Listado de tickets. La
-        credencial debe pertenecer al usuario de prueba, que se comprobará antes
-        del inicio.
+        {experiment.mechanism.toUpperCase()} · Listado de tickets. La credencial
+        se genera automáticamente para el usuario de prueba.
       </p>
+
+      {lab.pending && <p role="status">Generando credencial…</p>}
+      {lab.credential !== null && !lab.pending && (
+        <p className={styles.hint}>
+          ✓ Credencial lista ({lab.credential.source}) para{" "}
+          {lab.credential.email}
+        </p>
+      )}
+      {lab.needsPassword && testUser !== null && (
+        <ExperimentPasswordPrompt
+          testUserEmail={testUser.email}
+          onCancel={() => {
+            lab.reset();
+            onCancel();
+          }}
+          onSubmit={async (pw) => {
+            await lab.submitPassword(pw);
+          }}
+        />
+      )}
+      {lab.error !== null && (
+        <p role="alert" className={styles.error}>
+          {lab.error}
+        </p>
+      )}
+      {testUser === null && (
+        <p role="alert" className={styles.error}>
+          Este experimento no tiene usuario de prueba configurado.
+        </p>
+      )}
+
       <fieldset className={styles.fields} disabled={pending}>
         <div className={styles.field}>
           <label htmlFor="experiment-scenario">Escenario de la ejecución</label>
@@ -107,71 +108,32 @@ export function ExecuteExperimentForm({
             </option>
           </select>
         </div>
-        {experiment.mechanism === "basic" && (
-          <div className={styles.field}>
-            <label htmlFor="experiment-email">
-              Correo del usuario de prueba
-            </label>
-            <input
-              id="experiment-email"
-              type="email"
-              {...register("email")}
-              aria-invalid={!!errors.email}
-              aria-describedby="execution-email-error"
-            />
-            <p
-              id="execution-email-error"
-              role={errors.email ? "alert" : undefined}
-              className={styles.error}
-            >
-              {errors.email?.message}
-            </p>
-          </div>
-        )}
-        <div className={styles.field}>
-          <label htmlFor="experiment-secret">{secretLabel}</label>
-          <input
-            id="experiment-secret"
-            type="password"
-            autoComplete="off"
-            {...register("secret")}
-            aria-invalid={!!errors.secret}
-            aria-describedby="execution-secret-error"
-          />
-          <p
-            id="execution-secret-error"
-            role={errors.secret ? "alert" : undefined}
-            className={styles.error}
-          >
-            {errors.secret?.message}
-          </p>
-        </div>
       </fieldset>
+
       {scenario === "battery" ? (
         <p className={styles.hint}>
           {experiment.mechanism === "basic"
-            ? "Se ejecutarán 36 métricas en 3 fases (VIEWER → EDITOR → ADMIN). Basic no soporta revocación, la batería termina en FASE 3."
-            : "Se ejecutarán 48 métricas en 4 fases (VIEWER → EDITOR → ADMIN → revocación). Se crearán 4 tickets de prueba. Duración estimada: 15–30 segundos."}
+            ? "Se ejecutarán 36 métricas en 3 fases (VIEWER → EDITOR → ADMIN). Basic no soporta revocación."
+            : "Se ejecutarán 48 métricas en 4 fases (VIEWER → EDITOR → ADMIN → revocación). Duración: 15–30 segundos."}
         </p>
       ) : (
         <p className={styles.hint}>
           {scenario === "revocation"
-            ? "Se enviará una solicitud válida, se revocará realmente esta credencial y se repetirá la solicitud con la misma credencial. Usa una credencial exclusiva de prueba: quedará inutilizable."
-            : "Se realizarán dos solicitudes: una con credencial válida y otra alterada."}{" "}
-          Mantén esta página abierta hasta finalizar. Es una demostración
-          funcional, no una muestra estadística concluyente.
+            ? "Se enviará una solicitud válida, se revocará la credencial generada y se repetirá. La credencial quedará inutilizable."
+            : "Se realizarán dos solicitudes: una con credencial válida y otra alterada."}
         </p>
       )}
+
       <div className={styles.actions}>
-        <button type="submit" disabled={pending}>
-          {pending ? "Ejecutando…" : "Iniciar experimento"}
+        <button type="submit" disabled={!canStart}>
+          {pending ? "Preparando…" : "Iniciar experimento"}
         </button>
         <button
           type="button"
           className={styles.secondary}
           disabled={pending}
           onClick={() => {
-            reset({ email, secret: "" });
+            lab.reset();
             onCancel();
           }}
         >

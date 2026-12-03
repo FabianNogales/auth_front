@@ -12,13 +12,16 @@ import {
 } from "../utils/batteryConfig.ts";
 import {
   credentialHeaders,
-  verifyUser,
   type ExperimentCredential,
 } from "./experimentExecution.ts";
-import { createSetupTickets, resetSubjectRole } from "./experimentSetup.ts";
 import { experimentRoleService } from "./experimentRoleService.ts";
 import { experimentRevocationService } from "./experimentRevocationService.ts";
 import { experimentService } from "./experimentService.ts";
+import {
+  createSetupTickets,
+  readSubjectRoles,
+  setSubjectRoles,
+} from "./experimentSetup.ts";
 
 export interface BatteryFailure {
   phaseId: number;
@@ -96,15 +99,16 @@ export async function executeBattery(
 
   const failures: BatteryFailure[] = [];
   let started = false;
+  let originalRoles: string[] | null = null;
 
   try {
     ensureActive(options.signal);
-    options.onProgress("Verificando la credencial del usuario de prueba…");
-    await verifyUser(experiment, credential, options.signal);
+    options.onProgress("Capturando roles originales del test user…");
+    originalRoles = await readSubjectRoles(testUserId, options.signal);
 
     ensureActive(options.signal);
     options.onProgress("Preparando el experimento (reset de rol + tickets)…");
-    await resetSubjectRole(experiment, options.signal);
+    await setSubjectRoles(testUserId, ["VIEWER"], options.signal);
     const setup = await createSetupTickets(experiment, options.signal);
 
     ensureActive(options.signal);
@@ -227,6 +231,17 @@ export async function executeBattery(
         : {},
     );
   } finally {
+    if (originalRoles !== null) {
+      try {
+        await setSubjectRoles(
+          testUserId,
+          originalRoles,
+          new AbortController().signal,
+        );
+      } catch {
+        // silencio: no rompemos el resultado del experimento por esto
+      }
+    }
     credential.email = "";
     credential.secret = "";
   }

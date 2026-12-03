@@ -1,47 +1,47 @@
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
-import { toast } from 'sonner'
-import { isApiError } from '../../../shared/services/ApiError.ts'
-import { useApiKeys } from '../hooks/useApiKeys.ts'
-import { IssueApiKeyForm } from '../components/IssueApiKeyForm.tsx'
-import { ApiKeySecret } from '../components/ApiKeySecret.tsx'
-import { ApiKeyTable } from '../components/ApiKeyTable.tsx'
-import styles from './ApiKeysPage.module.css'
-import { ApiKeyAuthTest } from '../components/ApiKeyAuthTest'
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { toast } from "sonner";
+import { isApiError } from "../../../shared/services/ApiError.ts";
+import { useApiKeys } from "../hooks/useApiKeys.ts";
+import { IssueApiKeyForm } from "../components/IssueApiKeyForm.tsx";
+import { ApiKeySecret } from "../components/ApiKeySecret.tsx";
+import { ApiKeyTable } from "../components/ApiKeyTable.tsx";
+import styles from "./ApiKeysPage.module.css";
+import { ApiKeyAuthTest } from "../components/ApiKeyAuthTest";
 
 export function ApiKeysPage() {
-  const { userId: routeId } = useParams()
+  const { userId: routeId } = useParams();
   const userId =
     routeId &&
     /^\d+$/.test(routeId) &&
     Number.isSafeInteger(Number(routeId)) &&
     Number(routeId) > 0
       ? Number(routeId)
-      : null
+      : null;
 
   return (
     <ApiKeysWorkspace
-      key={routeId ?? 'none'}
+      key={routeId ?? "none"}
       userId={userId}
       invalid={routeId !== undefined && userId === null}
     />
-  )
+  );
 }
 
 function ApiKeysWorkspace({
   userId,
   invalid,
 }: {
-  userId: number | null
-  invalid: boolean
+  userId: number | null;
+  invalid: boolean;
 }) {
-  const navigate = useNavigate()
-  const { users, keys, issue, refresh, revoke } = useApiKeys(userId)
-  const [secret, setSecret] = useState<string | null>(null)
-  const selected = users.data?.find((user) => Number(user.id) === userId)
+  const navigate = useNavigate();
+  const { users, keys, issue, refresh, revoke } = useApiKeys(userId);
+  const [secret, setSecret] = useState<string | null>(null);
+  const selected = users.data?.find((user) => Number(user.id) === userId);
   const forbidden =
     isApiError(keys.error) &&
-    (keys.error.isForbidden || keys.error.isUnauthorized)
+    (keys.error.isForbidden || keys.error.isUnauthorized);
 
   return (
     <main className={styles.page}>
@@ -55,13 +55,13 @@ function ApiKeysWorkspace({
         <label htmlFor="key-user">Usuario</label>
         <select
           id="key-user"
-          value={userId ?? ''}
+          value={userId ?? ""}
           disabled={users.isPending}
           onChange={(event) =>
             navigate(
               event.target.value
                 ? `/usuarios/${event.target.value}/api-keys`
-                : '/api-keys',
+                : "/api-keys",
             )
           }
         >
@@ -69,15 +69,21 @@ function ApiKeysWorkspace({
           {users.data?.map((user) => (
             <option key={user.id} value={user.id}>
               {user.name} — {user.email}
-              {user.is_active ? '' : ' (inactivo)'}
+              {user.is_active ? "" : " (inactivo)"}
             </option>
           ))}
         </select>
         {users.isPending && <p role="status">Cargando usuarios…</p>}
         {users.isError && (
           <p role="alert">
-            {users.error.message}{' '}
-            <button onClick={() => void users.refetch()}>Reintentar</button>
+            {users.error.message}{" "}
+            <button
+              type="button"
+              disabled={users.isFetching}
+              onClick={() => void users.refetch()}
+            >
+              {users.isFetching ? "Reintentando…" : "Reintentar"}
+            </button>
           </p>
         )}
         {users.isSuccess && !users.data.length && (
@@ -103,9 +109,15 @@ function ApiKeysWorkspace({
             {keys.isError && (
               <p role="alert">
                 {forbidden
-                  ? 'No tienes autorización para administrar las API Keys de este usuario.'
-                  : keys.error.message}{' '}
-                <button onClick={() => void keys.refetch()}>Reintentar</button>
+                  ? "No tienes autorización para administrar las API Keys de este usuario."
+                  : keys.error.message}{" "}
+                <button
+                  type="button"
+                  disabled={keys.isFetching}
+                  onClick={() => void keys.refetch()}
+                >
+                  {keys.isFetching ? "Reintentando…" : "Reintentar"}
+                </button>
               </p>
             )}
             {keys.isSuccess && (
@@ -130,16 +142,16 @@ function ApiKeysWorkspace({
                         user_id: userId,
                         label,
                         expires_at: expiresAt,
-                      })
-                      setSecret(issued.plain)
-                      void refresh(userId)
+                      });
+                      setSecret(issued.plain);
+                      void refresh(userId);
                     } catch (error) {
                       toast.error(
                         error instanceof Error
                           ? error.message
-                          : 'No se pudo emitir la API Key.',
-                      )
-                      throw error
+                          : "No se pudo emitir la API Key.",
+                      );
+                      throw error;
                     }
                   }}
                 />
@@ -158,5 +170,5 @@ function ApiKeysWorkspace({
         <ApiKeyAuthTest />
       </section>
     </main>
-  )
+  );
 }

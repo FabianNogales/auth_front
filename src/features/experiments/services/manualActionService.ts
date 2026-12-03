@@ -3,21 +3,16 @@ import { httpClient } from "../../../shared/services/httpClient.ts";
 import { experimentHeaders } from "../../../shared/services/authHeaders.ts";
 import type { LabUser } from "../../authentication/types/auth.ts";
 import { sessionHeaders } from "../../authentication/services/sessionHeaders.ts";
+import type { LabCredential } from "../../authentication/services/labCredentialService.ts";
 import type {
   CreateTicketInput,
   EscalateTicketInput,
   Ticket,
-  TicketHistoryEntry,
   TicketStatus,
-  TicketView,
 } from "../../tickets/types/ticket.ts";
 import type { Metric, MetricComparison } from "../../metrics/types/metric.ts";
 import type { Experiment } from "../types/experiment.ts";
 import type { BatteryActionResult } from "../utils/batteryConfig.ts";
-import {
-  credentialHeaders,
-  type ExperimentCredential,
-} from "./experimentExecution.ts";
 import {
   experimentRoleService,
   type RoleChangeEvent,
@@ -49,18 +44,12 @@ interface RawEvent {
 
 function authForSubject(
   experiment: Experiment,
-  credential: ExperimentCredential,
+  credential: LabCredential,
 ): Record<string, string> {
   return {
-    ...credentialHeaders(experiment.mechanism, credential),
+    ...credential.headers,
     ...experimentHeaders(experiment.id),
   };
-}
-
-function authForAdmin(experiment: Experiment | null): Record<string, string> {
-  return experiment === null
-    ? sessionHeaders()
-    : { ...sessionHeaders(), ...experimentHeaders(experiment.id) };
 }
 
 async function call(
@@ -87,44 +76,17 @@ async function call(
       typeof (response.data as { layer?: unknown }).layer === "string"
         ? (response.data as { layer: string }).layer
         : null,
-    body: response.status >= 400 ? response.data : undefined,
+    body: response.data,
     latencyMs: Math.round(performance.now() - started),
   };
 }
 
 export const manualActionService = {
-  /** Verifica la credencial del sujeto (sin X-Experiment-Id). */
-  async verifySubject(
-    experiment: Experiment,
-    credential: ExperimentCredential,
-    signal: AbortSignal,
-  ): Promise<{ user: LabUser; latencyMs: number }> {
-    const started = performance.now();
-    try {
-      const { data } = await httpClient.get<{ user: LabUser }>("/users/me", {
-        headers: credentialHeaders(experiment.mechanism, credential),
-        signal,
-      });
-      if (String(data.user.id) !== experiment.test_user_id) {
-        throw new ApiError(
-          "La credencial no pertenece al usuario de prueba seleccionado",
-          { status: 422 },
-        );
-      }
-      return {
-        user: data.user,
-        latencyMs: Math.round(performance.now() - started),
-      };
-    } catch (error) {
-      throw toApiError(error, "No se pudo verificar la credencial del sujeto");
-    }
-  },
-
   // ---- Acciones del sujeto (con X-Experiment-Id) ----
 
   getTickets(
     experiment: Experiment,
-    credential: ExperimentCredential,
+    credential: LabCredential,
     signal: AbortSignal,
   ) {
     return call(
@@ -137,7 +99,7 @@ export const manualActionService = {
   },
   getTicket(
     experiment: Experiment,
-    credential: ExperimentCredential,
+    credential: LabCredential,
     ticketId: number,
     signal: AbortSignal,
   ) {
@@ -151,7 +113,7 @@ export const manualActionService = {
   },
   getTicketHistory(
     experiment: Experiment,
-    credential: ExperimentCredential,
+    credential: LabCredential,
     ticketId: number,
     signal: AbortSignal,
   ) {
@@ -165,7 +127,7 @@ export const manualActionService = {
   },
   getTicketViews(
     experiment: Experiment,
-    credential: ExperimentCredential,
+    credential: LabCredential,
     ticketId: number,
     signal: AbortSignal,
   ) {
@@ -179,7 +141,7 @@ export const manualActionService = {
   },
   getTicketEscalations(
     experiment: Experiment,
-    credential: ExperimentCredential,
+    credential: LabCredential,
     ticketId: number,
     signal: AbortSignal,
   ) {
@@ -193,7 +155,7 @@ export const manualActionService = {
   },
   createTicket(
     experiment: Experiment,
-    credential: ExperimentCredential,
+    credential: LabCredential,
     input: CreateTicketInput,
     signal: AbortSignal,
   ) {
@@ -207,7 +169,7 @@ export const manualActionService = {
   },
   updateTicket(
     experiment: Experiment,
-    credential: ExperimentCredential,
+    credential: LabCredential,
     ticketId: number,
     input: { title: string; description?: string; priority?: string },
     signal: AbortSignal,
@@ -222,7 +184,7 @@ export const manualActionService = {
   },
   assignTicket(
     experiment: Experiment,
-    credential: ExperimentCredential,
+    credential: LabCredential,
     ticketId: number,
     userId: number,
     signal: AbortSignal,
@@ -237,7 +199,7 @@ export const manualActionService = {
   },
   escalateTicket(
     experiment: Experiment,
-    credential: ExperimentCredential,
+    credential: LabCredential,
     ticketId: number,
     input: EscalateTicketInput,
     signal: AbortSignal,
@@ -252,7 +214,7 @@ export const manualActionService = {
   },
   changeTicketStatus(
     experiment: Experiment,
-    credential: ExperimentCredential,
+    credential: LabCredential,
     ticketId: number,
     status: TicketStatus,
     signal: AbortSignal,
@@ -267,7 +229,7 @@ export const manualActionService = {
   },
   deleteTicket(
     experiment: Experiment,
-    credential: ExperimentCredential,
+    credential: LabCredential,
     ticketId: number,
     signal: AbortSignal,
   ) {
@@ -282,11 +244,7 @@ export const manualActionService = {
 
   // ---- Acciones admin (sessionHeaders) ----
 
-  async changeRole(
-    experiment: Experiment,
-    newRole: string,
-    signal: AbortSignal,
-  ): Promise<void> {
+  async changeRole(experiment: Experiment, newRole: string): Promise<void> {
     const testUserId = experiment.test_user_id;
     if (testUserId === null) {
       throw new ApiError("El experimento no tiene usuario de prueba");
@@ -300,7 +258,7 @@ export const manualActionService = {
 
   async revokeCredential(
     experiment: Experiment,
-    credential: ExperimentCredential,
+    credential: LabCredential,
     signal: AbortSignal,
   ): Promise<void> {
     await experimentRevocationService.revoke(
@@ -382,14 +340,11 @@ export const manualActionService = {
     signal: AbortSignal,
   ): Promise<MetricSnapshot> {
     try {
-      const { data } = await httpClient.get<{
-        metrics: Metric[];
-        comparison: MetricComparison;
-      }>(`/experiments/${experiment.id}/metrics`, {
-        headers: sessionHeaders(),
-        signal,
-      });
-      return data;
+      const response = await httpClient.get<unknown>(
+        `/experiments/${experiment.id}/metrics`,
+        { headers: sessionHeaders(), signal },
+      );
+      return asMetricSnapshot(response.data);
     } catch (error) {
       throw toApiError(
         error,
@@ -414,10 +369,7 @@ export const manualActionService = {
       const { data: created } = await httpClient.post<Ticket>(
         "/tickets",
         payload,
-        {
-          headers: sessionHeaders(),
-          signal,
-        },
+        { headers: sessionHeaders(), signal },
       );
       if (closed) {
         await httpClient.post(
@@ -432,10 +384,27 @@ export const manualActionService = {
     }
   },
 
-  // Reexports útiles para el page
   getUsers(): Promise<LabUser[]> {
     return httpClient
       .get<LabUser[]>("/users", { headers: sessionHeaders() })
       .then((response) => response.data);
   },
 };
+
+/** Normaliza la respuesta de /experiments/{id}/metrics a un shape seguro. */
+function asMetricSnapshot(value: unknown): MetricSnapshot {
+  const empty: MetricSnapshot = {
+    metrics: [],
+    comparison: { rows: [], losses: 0, valid: false },
+  };
+  if (typeof value !== "object" || value === null) return empty;
+  const candidate = value as { metrics?: unknown; comparison?: unknown };
+  if (!Array.isArray(candidate.metrics)) return empty;
+  return {
+    metrics: candidate.metrics as Metric[],
+    comparison:
+      typeof candidate.comparison === "object" && candidate.comparison !== null
+        ? (candidate.comparison as MetricComparison)
+        : empty.comparison,
+  };
+}

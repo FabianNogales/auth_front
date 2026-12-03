@@ -12,8 +12,8 @@ import styles from "./ExperimentTools.module.css";
 import { experimentService } from "../services/experimentService.ts";
 import type { Experiment } from "../types/experiment.ts";
 import { useSessionStore } from "../../authentication/hooks/useSessionStore.ts";
-import { useQueryClient } from '@tanstack/react-query';
-import { ExperimentMetrics, metricsQueryKey } from '../../metrics/index.ts';
+import { useQueryClient } from "@tanstack/react-query";
+import { ExperimentMetrics, metricsQueryKey } from "../../metrics/index.ts";
 export function ProtectedRequestPage() {
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
@@ -73,7 +73,7 @@ export function ProtectedRequestPage() {
           cambia tu sesión del laboratorio.
         </p>
       </header>
-      <Link to="/experimentos/revocacion">Comparación ante revocación</Link>
+      <Link to="/experimentos/comparacion">Comparar experimentos</Link>
       <section className={styles.panel}>
         <form
           className={styles.form}
@@ -126,7 +126,10 @@ export function ProtectedRequestPage() {
                   experiment ? Number(experiment) : null,
                 ),
               );
-              if (experiment) await queryClient.invalidateQueries({queryKey:metricsQueryKey(Number(experiment))});
+              if (experiment)
+                await queryClient.invalidateQueries({
+                  queryKey: metricsQueryKey(Number(experiment)),
+                });
             } catch {
               setError(
                 "No se pudo enviar la solicitud. Comprueba la conexión.",
@@ -208,7 +211,7 @@ export function ProtectedRequestPage() {
           </section>
         )}
       </section>
-      {experiment && <ExperimentMetrics experimentId={Number(experiment)} live />}
+      {experiment && <ExperimentMetrics experimentId={Number(experiment)} />}
     </main>
   );
 }

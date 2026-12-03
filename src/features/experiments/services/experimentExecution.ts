@@ -121,9 +121,22 @@ async function requestTickets(
     });
     return response.status;
   } catch (error) {
+    if (signal.aborted) {
+      throw new ApiError("La ejecución fue interrumpida");
+    }
     const converted = toApiError(error, "Falló una solicitud experimental");
+    // Preservar el mensaje original del test: si NO hay status real
+    // (caída de red, timeout, CORS), no inventar "HTTP 0".
+    if (converted.status === undefined || converted.status === 0) {
+      throw new ApiError(
+        "Falló una solicitud experimental; las métricas registradas se conservan",
+        { code: converted.code },
+      );
+    }
+    // Solo cuando el server respondió con un status HTTP real, mostrarlo.
     throw new ApiError(
-      "Falló una solicitud experimental; las métricas registradas se conservan",
+      `El servidor respondió HTTP ${converted.status} al solicitar los tickets. ` +
+        "Las métricas registradas hasta el momento se conservan.",
       { status: converted.status, code: converted.code },
     );
   }

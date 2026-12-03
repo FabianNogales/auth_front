@@ -26,10 +26,9 @@ import { TicketsPage } from "../../features/tickets/pages/TicketsPage.tsx";
 import { CreateTicketPage } from "../../features/tickets/pages/CreateTicketPage.tsx";
 import { TicketDetailPage } from "../../features/tickets/pages/TicketDetailPage.tsx";
 import { ProtectedRequestPage } from "../../features/experiments/pages/ProtectedRequestPage.tsx";
-import { RevocationComparisonPage } from "../../features/experiments/pages/RevocationComparisonPage.tsx";
 import { ExperimentComparisonPage } from "../../features/experiments/pages/ExperimentComparisonPage.tsx";
 import { DashboardPage } from "../../features/experiments/pages/DashboardPage.tsx";
-import { ChangeRolePage } from "../../features/experiments/pages/ChangeRolePage.tsx";
+import { ManualExperimentPage } from "../../features/experiments/pages/ManualExperimentPage.tsx";
 
 const router = createBrowserRouter([
   { path: "/login/oauth", element: <OAuthLoginPage /> },
@@ -62,11 +61,9 @@ const router = createBrowserRouter([
           </ProtectedRoute>
         ),
       },
+      // ProtectedRequestPage se conserva por decisión de producto
       { path: "solicitudes/configurar", element: <ProtectedRequestPage /> },
-      {
-        path: "experimentos/revocacion",
-        element: <RevocationComparisonPage />,
-      },
+      { path: "experimentos/manual", element: <ManualExperimentPage /> },
       { path: "roles/crear", element: <CreateRolePage /> },
       { path: "roles/permisos", element: <RolePermissionsPage /> },
       { path: "roles/:name/permisos", element: <RolePermissionsPage /> },
@@ -98,14 +95,6 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute permissions={["ADMIN"]}>
             <DashboardPage />
-          </ProtectedRoute>
-        ),
-      },
-      {
-        path: "experimentos/cambiar-rol",
-        element: (
-          <ProtectedRoute permissions={["ADMIN"]}>
-            <ChangeRolePage />
           </ProtectedRoute>
         ),
       },

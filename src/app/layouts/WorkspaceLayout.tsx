@@ -100,7 +100,6 @@ export function WorkspaceLayout() {
     "LABORATORIO",
     "RESULTADOS",
     "CREDENCIALES",
-    "PRIVILEGIOS",
   ] as const;
   const navigationPath = location.pathname
     .replace(/^\/usuarios\/[^/]+\/api-keys$/, "/api-keys")

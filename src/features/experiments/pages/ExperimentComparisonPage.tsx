@@ -1,20 +1,26 @@
+import { lazy, Suspense, useMemo } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import tableStyles from "../../../shared/styles/dataTable.module.css";
 import { useSessionStore } from "../../authentication/hooks/useSessionStore.ts";
 import { metricsQueryKey, metricsService } from "../../metrics/index.ts";
 import { experimentKeys, mechanismLabel } from "../constants/experiments.ts";
 import { experimentService } from "../services/experimentService.ts";
+import { experimentRoleService } from "../services/experimentRoleService.ts";
+import { revocationComparisonService } from "../services/revocationComparisonService.ts";
 import {
   credentialSizeRows,
   credentialSizesCsv,
   downloadCsv,
 } from "../utils/credentialSizes.ts";
-import styles from "./ExperimentsPage.module.css";
-import { PrivilegeComparison } from "../components/PrivilegeComparison.tsx";
-import { experimentRoleService } from "../services/experimentRoleService.ts";
-import { privilegeRows } from "../utils/privilegeComparison.ts";
-import { lazy, Suspense } from "react";
+import { httpDistribution } from "../utils/httpDistribution.ts";
+import { privilegeRowsMultiPhase } from "../utils/privilegeComparison.ts";
+import { ComparisonSummary } from "../components/ComparisonSummary.tsx";
+import { HttpDistributionTable } from "../components/HttpDistributionTable.tsx";
+import { RolePhaseComparison } from "../components/RolePhaseComparison.tsx";
+import { UnifiedRevocationComparison } from "../components/UnifiedRevocationComparison.tsx";
+import styles from "./ExperimentComparisonPage.module.css";
+
 const LatencyComparison = lazy(() =>
   import("../../metrics/components/LatencyComparison.tsx").then((module) => ({
     default: module.LatencyComparison,
@@ -24,48 +30,87 @@ const LatencyComparison = lazy(() =>
 export function ExperimentComparisonPage() {
   const userId = useSessionStore((state) => state.user?.id);
   const [params, setParams] = useSearchParams();
-  const selected = [
-    ...new Set(
-      (params.get("ids") ?? "")
-        .split(",")
-        .map(Number)
-        .filter((id) => Number.isSafeInteger(id) && id > 0),
-    ),
-  ];
+  const selected = useMemo(
+    () => [
+      ...new Set(
+        (params.get("ids") ?? "")
+          .split(",")
+          .map(Number)
+          .filter((id) => Number.isSafeInteger(id) && id > 0),
+      ),
+    ],
+    [params],
+  );
+
   const experiments = useQuery({
     queryKey: experimentKeys.list(userId),
     queryFn: experimentService.list,
     retry: false,
   });
-  const results = useQueries({
+
+  const metricsResults = useQueries({
     queries: selected.map((id) => ({
       queryKey: metricsQueryKey(id),
       queryFn: () => metricsService.get(id),
       retry: false,
     })),
   });
-  const loading = results.some((result) => result.isPending);
-  const failed = results.some((result) => result.isError);
-  const rows = credentialSizeRows(
-    results.flatMap((result) => result.data?.metrics ?? []),
-  );
 
-  const histories = useQueries({
+  const historyResults = useQueries({
     queries: selected.map((id) => ({
       queryKey: ["role-changes", id],
       queryFn: () => experimentRoleService.history(id),
       retry: false,
     })),
   });
-  const privilegeTable = privilegeRows(
-    selected.flatMap((id, index) => {
+
+  const evidenceResults = useQueries({
+    queries: selected.flatMap((id) => {
       const experiment = experiments.data?.find((item) => item.id === id);
-      const metrics = results[index]?.data?.metrics;
-      const changes = histories[index]?.data;
+      if (!experiment || experiment.status !== "COMPLETED") return [];
+      return [
+        {
+          queryKey: ["revocation-evidence", id],
+          queryFn: () => revocationComparisonService.evidence(experiment),
+          retry: false,
+        },
+      ];
+    }),
+  });
+
+  const loadingMetrics = metricsResults.some((result) => result.isPending);
+  const loadingHistory = historyResults.some((result) => result.isPending);
+  const loadingEvidence = evidenceResults.some((result) => result.isPending);
+
+  const allMetrics = metricsResults.flatMap(
+    (result) => result.data?.metrics ?? [],
+  );
+  const allCompleted = (experiments.data ?? []).filter(
+    (item) => selected.includes(item.id) && item.status === "COMPLETED",
+  );
+  const distribution = useMemo(
+    () => httpDistribution(allMetrics),
+    [allMetrics],
+  );
+
+  const multiPhaseRows = useMemo(() => {
+    const sources = selected.flatMap((id, index) => {
+      const experiment = experiments.data?.find((item) => item.id === id);
+      const metrics = metricsResults[index]?.data?.metrics;
+      const changes = historyResults[index]?.data;
       return experiment && metrics && changes
         ? [{ experiment, metrics, changes }]
         : [];
-    }),
+    });
+    return privilegeRowsMultiPhase(sources);
+  }, [selected, experiments.data, metricsResults, historyResults]);
+
+  const credentialRows = useMemo(
+    () => credentialSizeRows(allMetrics),
+    [allMetrics],
+  );
+  const evidence = evidenceResults.flatMap((result) =>
+    result.data ? [result.data] : [],
   );
 
   const toggle = (id: number) => {
@@ -79,91 +124,116 @@ export function ExperimentComparisonPage() {
     <main className={`${tableStyles.stack} ${styles.page}`}>
       <header>
         <h1>Comparación de experimentos</h1>
-        <p className={styles.subtitle}>
-          Latencias, tamaños de credencial y comportamiento de los mecanismos en
+        <p className={tableStyles.muted}>
+          Latencias, tamaños, distribución HTTP, cambio de rol y revocación en
           los experimentos seleccionados.
         </p>
       </header>
-      {selected.length > 0 && (
-        <Link to={`/experimentos/revocacion?ids=${selected.join(",")}`}>
-          Comparar comportamiento ante revocación
-        </Link>
-      )}
 
       <section
         className={tableStyles.panel}
         aria-label="Selección de experimentos"
       >
-        <h2>Experimentos</h2>
+        <div className={tableStyles.toolbar}>
+          <h2>Experimentos</h2>
+          {selected.length > 0 && (
+            <button type="button" onClick={() => setParams({})}>
+              Quitar selección
+            </button>
+          )}
+        </div>
         {experiments.isPending && <p role="status">Cargando experimentos…</p>}
         {experiments.isError && <p role="alert">{experiments.error.message}</p>}
         {experiments.data?.length === 0 && (
-          <p>Aún no hay experimentos registrados</p>
+          <p>Aún no hay experimentos registrados.</p>
         )}
         {experiments.data?.map((experiment) => (
-          <label key={experiment.id} className={styles.checkbox}>
+          <label key={experiment.id} className={styles.checkbox ?? ""}>
             <input
               type="checkbox"
               checked={selected.includes(experiment.id)}
               onChange={() => toggle(experiment.id)}
-            />
+            />{" "}
             #{experiment.id} · {experiment.name} ·{" "}
-            {mechanismLabel(experiment.mechanism)}
+            {mechanismLabel(experiment.mechanism)} · {experiment.status}
           </label>
         ))}
       </section>
 
-      <Suspense fallback={<p role="status">Cargando gráfico de latencias…</p>}>
-        <LatencyComparison
-          selectedCount={selected.length}
-          excludedCount={
-            selected.filter(
-              (id) =>
-                experiments.data?.find((item) => item.id === id)?.status !==
-                "COMPLETED",
-            ).length
-          }
-          loading={selected.length > 0 && (experiments.isPending || loading)}
-          failed={failed || experiments.isError}
-          sources={selected.flatMap((id, index) =>
-            experiments.data?.find((item) => item.id === id)?.status ===
-              "COMPLETED" && results[index]?.data
-              ? [{ experimentId: id, ...results[index].data }]
-              : [],
-          )}
-        />
-      </Suspense>
-      <section className={tableStyles.panel} aria-label="Tamaños de credencial">
+      <ComparisonSummary
+        experiments={allCompleted}
+        metricsByExperiment={allMetrics}
+        loading={loadingMetrics}
+      />
+
+      <details className={styles.section} open>
+        <summary>Latencia</summary>
+        <Suspense
+          fallback={<p role="status">Cargando gráfico de latencias…</p>}
+        >
+          <LatencyComparison
+            selectedCount={selected.length}
+            excludedCount={
+              selected.filter(
+                (id) =>
+                  experiments.data?.find((item) => item.id === id)?.status !==
+                  "COMPLETED",
+              ).length
+            }
+            loading={
+              selected.length > 0 && (experiments.isPending || loadingMetrics)
+            }
+            failed={
+              metricsResults.some((result) => result.isError) ||
+              experiments.isError
+            }
+            sources={selected.flatMap((id, index) => {
+              const experiment = experiments.data?.find(
+                (item) => item.id === id,
+              );
+              const data = metricsResults[index]?.data;
+              return experiment?.status === "COMPLETED" && data
+                ? [{ experimentId: id, ...data }]
+                : [];
+            })}
+          />
+        </Suspense>
+      </details>
+
+      <details className={styles.section} open>
+        <summary>Tamaño de credencial</summary>
         <div className={tableStyles.toolbar}>
-          <h2>Tamaño de credencial</h2>
           <button
             type="button"
-            disabled={!rows.length}
+            disabled={!credentialRows.length}
             onClick={() =>
-              downloadCsv("tamanos-credencial.csv", credentialSizesCsv(rows))
+              downloadCsv(
+                "tamanos-credencial.csv",
+                credentialSizesCsv(credentialRows),
+              )
             }
           >
-            Exportar
+            Exportar CSV
           </button>
         </div>
-        {loading && <p role="status">Cargando métricas…</p>}
-        {failed && <p role="alert">No se pudieron consultar las métricas</p>}
-        {!loading && !failed && selected.length > 0 && rows.length === 0 && (
+        {loadingMetrics && <p role="status">Cargando métricas…</p>}
+        {!loadingMetrics && credentialRows.length === 0 && (
           <p className={tableStyles.empty}>
-            Este experimento no tiene datos registrados
+            Sin datos de tamaño de credencial.
           </p>
         )}
-        {rows.length > 0 && (
+        {credentialRows.length > 0 && (
           <div className={tableStyles.tableWrap}>
             <table className={tableStyles.table}>
-              <caption>Tamaño de la credencial por mecanismo</caption>
+              <caption>Tamaño de credencial por mecanismo</caption>
               <thead>
                 <tr>
                   {[
                     "Mecanismo",
-                    "Tamaño promedio (bytes)",
-                    "Tamaño mínimo (bytes)",
-                    "Tamaño máximo (bytes)",
+                    "Promedio (bytes)",
+                    "Mínimo",
+                    "Máximo",
+                    "Muestras",
                   ].map((label) => (
                     <th scope="col" key={label}>
                       {label}
@@ -172,24 +242,38 @@ export function ExperimentComparisonPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {credentialRows.map((row) => (
                   <tr key={row.mechanism}>
                     <th scope="row">{row.label}</th>
                     <td>{row.average}</td>
                     <td>{row.min}</td>
                     <td>{row.max}</td>
+                    <td>{row.samples}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-      </section>
-      <PrivilegeComparison
-        rows={privilegeTable}
-        selectedCount={selected.length}
-        loading={loading || histories.some((history) => history.isPending)}
-      />
+      </details>
+
+      <details className={styles.section} open>
+        <summary>Distribución HTTP</summary>
+        <HttpDistributionTable distribution={distribution} />
+      </details>
+
+      <details className={styles.section} open>
+        <summary>Cambio de rol</summary>
+        <RolePhaseComparison rows={multiPhaseRows} loading={loadingHistory} />
+      </details>
+
+      <details className={styles.section} open>
+        <summary>Revocación</summary>
+        <UnifiedRevocationComparison
+          evidence={evidence}
+          loading={loadingEvidence}
+        />
+      </details>
     </main>
   );
 }

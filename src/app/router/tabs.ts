@@ -12,7 +12,10 @@
  * por permisos, no por nombre de rol.
  */
 export type LabTabSection =
-  "GENERAL" | "LABORATORIO" | "RESULTADOS" | "CREDENCIALES" | "PRIVILEGIOS";
+  | "GENERAL"
+  | "LABORATORIO"
+  | "RESULTADOS"
+  | "CREDENCIALES";
 
 export interface LabTab {
   path: string;
@@ -79,6 +82,7 @@ export const LAB_TABS: LabTab[] = [
     permissions: ["WRITE"],
   },
 
+  // LABORATORIO — se conserva ProtectedRequestPage por decisión de producto
   {
     path: "/solicitudes/configurar",
     label: "Configurar solicitud",
@@ -86,41 +90,17 @@ export const LAB_TABS: LabTab[] = [
     icon: "flask",
   },
   {
-    path: "/experimentos/revocacion",
-    label: "Comparar revocación",
-    section: "RESULTADOS",
-    icon: "chart",
-    permissions: ["ADMIN"],
-  },
-  {
-    path: "/api-keys",
-    label: "API Keys",
-    section: "CREDENCIALES",
-    icon: "shield",
-    permissions: ["ADMIN"],
-  },
-
-  {
     path: "/experimentos",
     label: "Experimentos",
     section: "LABORATORIO",
     icon: "flask",
     permissions: ["ADMIN"],
   },
-
   {
-    path: "/sesion/jwt",
-    label: "Sesión JWT",
-    section: "CREDENCIALES",
-    icon: "shield",
-    mechanisms: ["JWT"],
-  },
-
-  {
-    path: "/oauth/emitir",
-    label: "Emitir token OAuth",
-    section: "CREDENCIALES",
-    icon: "shield",
+    path: "/experimentos/manual",
+    label: "Experimentos manuales",
+    section: "LABORATORIO",
+    icon: "flask",
     permissions: ["ADMIN"],
   },
   {
@@ -128,6 +108,45 @@ export const LAB_TABS: LabTab[] = [
     label: "Solicitud OAuth",
     section: "LABORATORIO",
     icon: "flask",
+    permissions: ["ADMIN"],
+  },
+
+  // RESULTADOS
+  {
+    path: "/experimentos/comparacion",
+    label: "Comparar experimentos",
+    section: "RESULTADOS",
+    icon: "chart",
+    permissions: ["ADMIN"],
+  },
+  {
+    path: "/experimentos/dashboard",
+    label: "Dashboard",
+    section: "RESULTADOS",
+    icon: "chart",
+    permissions: ["ADMIN"],
+  },
+
+  // CREDENCIALES
+  {
+    path: "/api-keys",
+    label: "API Keys",
+    section: "CREDENCIALES",
+    icon: "shield",
+    permissions: ["ADMIN"],
+  },
+  {
+    path: "/sesion/jwt",
+    label: "Sesión JWT",
+    section: "CREDENCIALES",
+    icon: "shield",
+    mechanisms: ["JWT"],
+  },
+  {
+    path: "/oauth/emitir",
+    label: "Emitir token OAuth",
+    section: "CREDENCIALES",
+    icon: "shield",
     permissions: ["ADMIN"],
   },
   {
@@ -145,26 +164,5 @@ export const LAB_TABS: LabTab[] = [
     icon: "shield",
     permissions: ["ADMIN"],
     mechanisms: ["OAUTH2"],
-  },
-  {
-    path: "/experimentos/comparacion",
-    label: "Comparar experimentos",
-    section: "RESULTADOS",
-    icon: "chart",
-    permissions: ["ADMIN"],
-  },
-  {
-    path: "/experimentos/dashboard",
-    label: "Dashboard",
-    section: "RESULTADOS",
-    icon: "chart",
-    permissions: ["ADMIN"],
-  },
-  {
-    path: "/experimentos/cambiar-rol",
-    label: "Cambiar rol",
-    section: "PRIVILEGIOS",
-    icon: "users",
-    permissions: ["ADMIN"],
   },
 ];

@@ -1,17 +1,11 @@
-import tableStyles from '../../../shared/styles/dataTable.module.css'
-import { useExperimentMetrics } from '../hooks/useExperimentMetrics.ts'
-import { MetricTable } from './MetricTable.tsx'
-import { useId } from 'react'
+import tableStyles from "../../../shared/styles/dataTable.module.css";
+import { useExperimentMetrics } from "../hooks/useExperimentMetrics.ts";
+import { MetricTable } from "./MetricTable.tsx";
+import { useId } from "react";
 
-export function ExperimentMetrics({
-  experimentId,
-  live = false,
-}: {
-  experimentId: number
-  live?: boolean
-}) {
-  const query = useExperimentMetrics(experimentId, live)
-  const headingId = useId()
+export function ExperimentMetrics({ experimentId }: { experimentId: number }) {
+  const query = useExperimentMetrics(experimentId);
+  const headingId = useId();
   return (
     <section className={tableStyles.panel} aria-labelledby={headingId}>
       <div className={tableStyles.toolbar}>
@@ -21,19 +15,13 @@ export function ExperimentMetrics({
           disabled={query.isFetching}
           onClick={() => void query.refetch()}
         >
-          Actualizar métricas
+          {query.isFetching ? "Actualizando…" : "Actualizar métricas"}
         </button>
       </div>
-      {live && (
-        <p>
-          Actualización automática cada 2 segundos mientras se ejecuta el
-          experimento.
-        </p>
-      )}
       {query.isPending && <p role="status">Cargando métricas…</p>}
       {query.isError && (
         <p role="alert">
-          {query.error.message}{' '}
+          {query.error.message}{" "}
           <button type="button" onClick={() => void query.refetch()}>
             Reintentar
           </button>
@@ -66,5 +54,5 @@ export function ExperimentMetrics({
         </>
       )}
     </section>
-  )
+  );
 }

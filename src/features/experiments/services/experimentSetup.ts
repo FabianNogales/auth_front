@@ -21,7 +21,7 @@ export async function resetSubjectRole(
     throw new ApiError("El experimento no tiene usuario de prueba configurado");
   }
 
-  let currentRoles: string[] = [];
+  let currentRoles: string[];
   try {
     const { data } = await httpClient.get<UserRolesResponse>(
       `/users/${testUserId}`,
@@ -119,5 +119,63 @@ export async function createSetupTickets(
     return { ticketAId, ticketBId };
   } catch (error) {
     throw toApiError(error, "Falló el setup de tickets de la batería");
+  }
+}
+/** Lee roles actuales del usuario de prueba. */
+export async function readSubjectRoles(
+  testUserId: string,
+  signal: AbortSignal,
+): Promise<string[]> {
+  try {
+    const { data } = await httpClient.get<UserRolesResponse>(
+      `/users/${testUserId}`,
+      { headers: sessionHeaders(), signal },
+    );
+    return Array.isArray(data.roles)
+      ? data.roles
+          .map((role) =>
+            typeof role === "object" &&
+            role !== null &&
+            typeof role.name === "string"
+              ? role.name
+              : null,
+          )
+          .filter((name): name is string => name !== null)
+      : [];
+  } catch (error) {
+    throw toApiError(error, "No se pudieron leer los roles del test user");
+  }
+}
+
+/**
+ * Deja al test user con exactamente `targetRoles`.
+ * 1. GET roles actuales
+ * 2. DELETE los que sobran
+ * 3. POST los que faltan
+ */
+export async function setSubjectRoles(
+  testUserId: string,
+  targetRoles: string[],
+  signal: AbortSignal,
+): Promise<void> {
+  const current = await readSubjectRoles(testUserId, signal);
+  const toAdd = targetRoles.filter((r) => !current.includes(r));
+  const toRemove = current.filter((r) => !targetRoles.includes(r));
+  try {
+    for (const role of toRemove) {
+      await httpClient.delete(
+        `/users/${testUserId}/roles/${encodeURIComponent(role)}`,
+        { headers: sessionHeaders(), signal },
+      );
+    }
+    for (const role of toAdd) {
+      await httpClient.post(
+        `/users/${testUserId}/roles`,
+        { role },
+        { headers: sessionHeaders(), signal },
+      );
+    }
+  } catch (error) {
+    throw toApiError(error, "No se pudieron aplicar los roles del test user");
   }
 }

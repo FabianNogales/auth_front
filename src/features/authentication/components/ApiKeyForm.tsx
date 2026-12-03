@@ -1,25 +1,34 @@
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { z } from 'zod'
+import { isAxiosError } from "axios";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 
-import { useApiKeyRequest } from '../hooks/useApiKeyRequest.ts'
-import styles from './ApiKeyForm.module.css'
+import { isApiError } from "../../../shared/services/ApiError.ts";
+import { useApiKeyRequest } from "../hooks/useApiKeyRequest.ts";
+import styles from "./ApiKeyForm.module.css";
 
 const apiKeySchema = z.object({
-  apiKey: z.string().trim().min(1, 'La API Key es obligatoria.'),
-})
+  apiKey: z.string().trim().min(1, "La API Key es obligatoria."),
+});
 
-type ApiKeyFormValues = z.infer<typeof apiKeySchema>
+type ApiKeyFormValues = z.infer<typeof apiKeySchema>;
 
 type ApiKeyFormProps = {
-  onSuccess?: () => void
+  onSuccess?: () => void;
+};
+
+/** Extrae status de un error sin recurrir a `any`. */
+function statusOf(error: unknown): number | undefined {
+  if (isApiError(error)) return error.status;
+  if (isAxiosError(error)) return error.response?.status;
+  return undefined;
 }
 
 /** Formulario de autenticación mediante API Key (HU-30). */
 export function ApiKeyForm({ onSuccess }: ApiKeyFormProps) {
-  const [responseOutput, setResponseOutput] = useState<string | null>(null)
-  const { mutate, isPending } = useApiKeyRequest()
+  const [responseOutput, setResponseOutput] = useState<string | null>(null);
+  const { mutate, isPending } = useApiKeyRequest();
 
   const {
     register,
@@ -27,32 +36,33 @@ export function ApiKeyForm({ onSuccess }: ApiKeyFormProps) {
     formState: { errors },
   } = useForm<ApiKeyFormValues>({
     resolver: zodResolver(apiKeySchema),
-  })
+  });
 
   const onSubmit = (values: ApiKeyFormValues) => {
-    setResponseOutput(null)
+    setResponseOutput(null);
 
     mutate(
-      { apiKey: values.apiKey, path: '/tickets' },
+      { apiKey: values.apiKey, path: "/tickets" },
       {
         onSuccess: (data) => {
-          setResponseOutput(JSON.stringify(data, null, 2))
+          setResponseOutput(JSON.stringify(data, null, 2));
           if (onSuccess) {
-            onSuccess()
+            onSuccess();
           }
         },
-        onError: (error: any) => {
-          if (error?.status === 401) {
-            setResponseOutput('No autenticado')
-          } else if (error?.status === 403) {
-            setResponseOutput('No autorizado (Permisos insuficientes - RBAC)')
+        onError: (error: unknown) => {
+          const status = statusOf(error);
+          if (status === 401) {
+            setResponseOutput("No autenticado");
+          } else if (status === 403) {
+            setResponseOutput("No autorizado (Permisos insuficientes - RBAC)");
           } else {
-            setResponseOutput('No autenticado')
+            setResponseOutput("No autenticado");
           }
         },
-      }
-    )
-  }
+      },
+    );
+  };
 
   return (
     <form
@@ -65,7 +75,7 @@ export function ApiKeyForm({ onSuccess }: ApiKeyFormProps) {
           id="api-key-input"
           type="text"
           placeholder="Pega tu API Key aquí..."
-          {...register('apiKey')}
+          {...register("apiKey")}
         />
         {errors.apiKey !== undefined && (
           <p role="alert" className={styles.error}>
@@ -75,7 +85,7 @@ export function ApiKeyForm({ onSuccess }: ApiKeyFormProps) {
       </div>
 
       <button type="submit" disabled={isPending} className={styles.submit}>
-        {isPending ? 'Enviando…' : 'Enviar solicitud →'}
+        {isPending ? "Enviando…" : "Enviar solicitud →"}
       </button>
 
       {responseOutput !== null && (
@@ -84,5 +94,5 @@ export function ApiKeyForm({ onSuccess }: ApiKeyFormProps) {
         </div>
       )}
     </form>
-  )
+  );
 }
