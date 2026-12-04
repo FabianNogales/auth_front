@@ -78,9 +78,30 @@ const router = createBrowserRouter([
       { path: "usuarios/:userId/api-keys", element: <ApiKeysPage /> },
       { path: "usuarios", element: <UsersPage /> },
 
-      { path: "tickets", element: <TicketsPage /> },
-      { path: "tickets/nuevo", element: <CreateTicketPage /> },
-      { path: "tickets/:ticketId", element: <TicketDetailPage /> },
+      {
+        path: "tickets",
+        element: (
+          <ProtectedRoute permissions={["READ"]}>
+            <TicketsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "tickets/nuevo",
+        element: (
+          <ProtectedRoute permissions={["WRITE"]}>
+            <CreateTicketPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "tickets/:ticketId",
+        element: (
+          <ProtectedRoute permissions={["READ"]}>
+            <TicketDetailPage />
+          </ProtectedRoute>
+        ),
+      },
 
       {
         path: "experimentos/comparacion",

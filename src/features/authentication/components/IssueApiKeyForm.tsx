@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import styles from '../pages/ApiKeysPage.module.css'
+import { isValidScopes } from '../types/apiKey.ts'
+import { ScopePicker } from './ScopePicker.tsx'
 
 const schema = z.object({
   label: z
@@ -24,7 +27,11 @@ export function IssueApiKeyForm({
   onIssue,
   disabled,
 }: {
-  onIssue: (label: string, expiresAt: string | null) => Promise<void>
+  onIssue: (
+    label: string,
+    expiresAt: string | null,
+    scopes?: string[],
+  ) => Promise<void>
   disabled: boolean
 }) {
   const {
@@ -36,17 +43,23 @@ export function IssueApiKeyForm({
     resolver: zodResolver(schema),
     defaultValues: { label: '', expiresAt: '' },
   })
+  const [scopes, setScopes] = useState<string[] | null>(null)
   return (
     <form
       className={styles.form}
       noValidate
       onSubmit={handleSubmit(async (values) => {
+        if (!isValidScopes(scopes)) return
+        const expiresAt = values.expiresAt
+          ? new Date(values.expiresAt).toISOString()
+          : null
         try {
-          await onIssue(
-            values.label,
-            values.expiresAt ? new Date(values.expiresAt).toISOString() : null,
-          )
+          // Sin permisos personalizados no se envía el tercer argumento: permisos completos.
+          await (scopes === null
+            ? onIssue(values.label, expiresAt)
+            : onIssue(values.label, expiresAt, scopes))
           reset()
+          setScopes(null)
         } catch {
           /* La página muestra el error; conserva los campos para reintentar. */
         }
@@ -87,7 +100,13 @@ export function IssueApiKeyForm({
       >
         {errors.expiresAt?.message}
       </p>
-      <button type="submit" disabled={disabled || isSubmitting}>
+      <ScopePicker
+        idPrefix="issue-scopes"
+        value={scopes}
+        onChange={setScopes}
+        disabled={disabled || isSubmitting}
+      />
+      <button type="submit" disabled={disabled || isSubmitting || !isValidScopes(scopes)}>
         {isSubmitting ? 'Emitiendo…' : 'Emitir API Key'}
       </button>
     </form>

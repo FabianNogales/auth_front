@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router";
 
 import tableStyles from "../../../shared/styles/dataTable.module.css";
+import { useHasPermission } from "../../authentication/hooks/useHasPermission.ts";
 import { useUserNames } from "../../users/hooks/useUserNames.ts";
 import styles from "../../roles/pages/CreateRolePage.module.css";
 import { TicketsTable } from "../components/TicketsTable.tsx";
@@ -8,6 +9,7 @@ import { useTickets } from "../hooks/useTickets.ts";
 
 export function TicketsPage() {
   const navigate = useNavigate();
+  const canWrite = useHasPermission("WRITE");
   const tickets = useTickets();
   const { users, nameOf } = useUserNames();
 
@@ -21,9 +23,11 @@ export function TicketsPage() {
             responsable.
           </p>
         </div>
-        <button type="button" onClick={() => void navigate("/tickets/nuevo")}>
-          Crear ticket
-        </button>
+        {canWrite && (
+          <button type="button" onClick={() => void navigate("/tickets/nuevo")}>
+            Crear ticket
+          </button>
+        )}
       </header>
 
       <section className={styles.panel} aria-label="Listado de tickets">

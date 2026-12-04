@@ -2,6 +2,7 @@ import { useNavigate, useParams } from 'react-router'
 
 import { isApiError } from '../../../shared/services/ApiError.ts'
 import roleStyles from '../../roles/pages/CreateRolePage.module.css'
+import { useHasPermission } from '../../authentication/hooks/useHasPermission.ts'
 import { useUserNames } from '../../users/hooks/useUserNames.ts'
 import { TicketHistoryList } from '../components/TicketHistoryList.tsx'
 import { TicketInfoCard } from '../components/TicketInfoCard.tsx'
@@ -13,6 +14,7 @@ import { useRoles } from '../../roles/hooks/useRoles.ts'
 import { TicketEscalateForm } from '../components/TicketEscalateForm.tsx'
 import { TicketStatusForm } from '../components/TicketStatusForm.tsx'
 import { canEscalate } from '../constants/ticketTransitions.ts'
+import { useDeleteTicket } from '../hooks/useDeleteTicket.ts'
 import { useChangeTicketStatus } from '../hooks/useChangeTicketStatus.ts'
 import { useEscalateTicket } from '../hooks/useEscalateTicket.ts'
 
@@ -27,6 +29,14 @@ export function TicketDetailPage() {
   const roles = useRoles()
 const changeStatus = useChangeTicketStatus(id)
 const escalate = useEscalateTicket(id)
+  const deleteTicket = useDeleteTicket(id)
+  const canWrite = useHasPermission('WRITE')
+  const canDelete = useHasPermission('DELETE')
+
+  const handleDelete = () => {
+    if (!window.confirm('¿Eliminar este ticket? Esta acción no se puede deshacer.')) return
+    deleteTicket.mutate(undefined, { onSuccess: () => void navigate('/tickets') })
+  }
 
   const notFound = !validId || (ticket.isError && isApiError(ticket.error) && ticket.error.isNotFound)
 
@@ -61,24 +71,44 @@ const escalate = useEscalateTicket(id)
 
   <aside className={`${roleStyles.panel} ${styles.aside}`} aria-label="Acciones disponibles">
     <h2>Acciones</h2>
-    <TicketStatusForm
-      ticket={ticket.data}
-      pending={changeStatus.isPending}
-      onChange={(status) => changeStatus.mutateAsync(status)}
-    />
-    {roles.isPending && <p role="status">Cargando roles…</p>}
-    {roles.isError && (
+    {!canWrite && !canDelete && (
+      <p role="note">Tu rol solo permite consultar este ticket.</p>
+    )}
+    {canWrite && (
+      <TicketStatusForm
+        ticket={ticket.data}
+        pending={changeStatus.isPending}
+        onChange={(status) => changeStatus.mutateAsync(status)}
+      />
+    )}
+    {canWrite && roles.isPending && <p role="status">Cargando roles…</p>}
+    {canWrite && roles.isError && (
       <p role="alert">
         {roles.error.message}{' '}
         <button type="button" onClick={() => void roles.refetch()}>Reintentar</button>
       </p>
     )}
-    {roles.isSuccess && (
+    {canWrite && roles.isSuccess && (
       <TicketEscalateForm
         roles={roles.data}
         escalable={canEscalate(ticket.data.status)}
         onEscalate={(values) => escalate.mutateAsync(values)}
       />
+    )}
+    {canDelete && (
+      <section aria-label="Eliminar ticket">
+        <h3>Eliminar ticket</h3>
+        {ticket.data.status === 'CLOSED' && (
+          <p className={roleStyles.subtitle}>No se puede eliminar un ticket cerrado.</p>
+        )}
+        <button
+          type="button"
+          disabled={ticket.data.status === 'CLOSED' || deleteTicket.isPending}
+          onClick={handleDelete}
+        >
+          {deleteTicket.isPending ? 'Eliminando…' : 'Eliminar ticket'}
+        </button>
+      </section>
     )}
   </aside>
 </div>

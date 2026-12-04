@@ -36,7 +36,8 @@ function ApiKeysWorkspace({
   invalid: boolean;
 }) {
   const navigate = useNavigate();
-  const { users, keys, issue, refresh, revoke } = useApiKeys(userId);
+  const { users, keys, issue, refresh, revoke, updateScopes } =
+    useApiKeys(userId);
   const [secret, setSecret] = useState<string | null>(null);
   const selected = users.data?.find((user) => Number(user.id) === userId);
   const forbidden =
@@ -125,6 +126,9 @@ function ApiKeysWorkspace({
                 keys={keys.data}
                 pending={revoke.isPending}
                 onRevoke={(id) => revoke.mutate(id)}
+                onChangeScopes={(id, scopes) =>
+                  updateScopes.mutateAsync({ id, scopes })
+                }
               />
             )}
           </section>
@@ -136,12 +140,13 @@ function ApiKeysWorkspace({
               ) : (
                 <IssueApiKeyForm
                   disabled={!selected.is_active}
-                  onIssue={async (label, expiresAt) => {
+                  onIssue={async (label, expiresAt, scopes) => {
                     try {
                       const issued = await issue({
                         user_id: userId,
                         label,
                         expires_at: expiresAt,
+                        ...(scopes ? { scopes } : {}),
                       });
                       setSecret(issued.plain);
                       void refresh(userId);

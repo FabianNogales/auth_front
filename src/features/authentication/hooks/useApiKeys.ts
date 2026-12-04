@@ -37,5 +37,17 @@ export function useApiKeys(userId: number | null) {
       if (userId !== null) void refresh(userId);
     },
   });
-  return { users, keys, issue, refresh, revoke };
+  const updateScopes = useMutation({
+    mutationFn: ({ id, scopes }: { id: number; scopes: string[] | null }) =>
+      apiKeyService.updateScopes(id, scopes, headers),
+    onSuccess: () => {
+      toast.success("Permisos de la API Key actualizados");
+      if (userId !== null) void refresh(userId);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+      if (userId !== null) void refresh(userId);
+    },
+  });
+  return { users, keys, issue, refresh, revoke, updateScopes };
 }

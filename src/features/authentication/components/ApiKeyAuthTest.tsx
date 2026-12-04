@@ -1,42 +1,39 @@
 import { useState } from "react";
-import { apiKeyService } from "../services/apiKeyService";
 
+import { apiKeyService } from "../services/apiKeyService";
+import type { ApiKeyCheck } from "../types/apiKey.ts";
+import { ApiKeyVerification } from "./ApiKeyVerification.tsx";
+
+/**
+ * Prueba de autenticación con API Key: además de validar, muestra a quién
+ * pertenece, qué permisos tiene y permite probarlos de forma segura.
+ */
 export function ApiKeyAuthTest() {
   const [apiKey, setApiKey] = useState("");
-  const [result, setResult] = useState<string | null>(null);
-  const [isError, setIsError] = useState(false);
+  const [verified, setVerified] = useState<{
+    key: string;
+    check: ApiKeyCheck;
+  } | null>(null);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleSendRequest = async () => {
+  const verify = async (key: string) => {
     setLoading(true);
-    setResult(null);
-    setIsError(false);
+    setFailed(false);
 
-    if (!apiKey.trim()) {
-      setResult("No autenticado");
-      setIsError(true);
+    if (!key.trim()) {
+      setVerified(null);
+      setFailed(true);
       setLoading(false);
       return;
     }
 
     try {
-      const data = await apiKeyService.testProtected(apiKey);
-
-      // Transformamos la respuesta técnica en un mensaje humano y amigable
-      if (
-        data &&
-        typeof data === "object" &&
-        (data as { message?: unknown }).message === "OK"
-      ) {
-        setResult(
-          "¡Autenticación exitosa! Acceso concedido al recurso protegido.",
-        );
-      } else {
-        setResult(JSON.stringify(data, null, 2));
-      }
+      const check = await apiKeyService.verify(key);
+      setVerified({ key: key.trim(), check });
     } catch {
-      setResult("No autenticado");
-      setIsError(true);
+      setVerified(null);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -81,7 +78,7 @@ export function ApiKeyAuthTest() {
 
       <button
         type="button"
-        onClick={handleSendRequest}
+        onClick={() => void verify(apiKey)}
         disabled={loading}
         style={{
           padding: "0.6rem 1.2rem",
@@ -93,33 +90,35 @@ export function ApiKeyAuthTest() {
           cursor: loading ? "not-allowed" : "pointer",
         }}
       >
-        {loading ? "Verificando..." : "Enviar solicitud"}
+        {loading && verified === null ? "Verificando..." : "Enviar solicitud"}
       </button>
 
-      {result !== null && (
+      {failed && (
+        <div
+          role="alert"
+          style={{
+            marginTop: "1.5rem",
+            padding: "1rem 1.2rem",
+            borderRadius: "6px",
+            backgroundColor: "#fef2f2",
+            color: "#991b1b",
+            border: "1px solid #fecaca",
+            fontFamily: "monospace",
+            maxWidth: "600px",
+          }}
+        >
+          No autenticado
+        </div>
+      )}
+
+      {verified !== null && (
         <div style={{ marginTop: "1.5rem" }}>
-          <h3 style={{ fontSize: "1rem", marginBottom: "0.5rem" }}>
-            Respuesta del sistema:
-          </h3>
-          <div
-            role="alert"
-            style={{
-              padding: "1rem 1.2rem",
-              borderRadius: "6px",
-              backgroundColor: isError ? "#fef2f2" : "#f0fdf4",
-              color: isError ? "#991b1b" : "#166534",
-              border: `1px solid ${isError ? "#fecaca" : "#bbf7d0"}`,
-              fontFamily: isError ? "monospace" : "inherit",
-              fontSize: "0.95rem",
-              fontWeight: isError ? "normal" : "500",
-              maxWidth: "600px",
-              boxShadow: "0 1px 2px 0 rgba(0, 0, 0, 0.05)",
-              whiteSpace: "pre-wrap",
-              wordBreak: "break-all",
-            }}
-          >
-            {result}
-          </div>
+          <ApiKeyVerification
+            check={verified.check}
+            apiKey={verified.key}
+            rechecking={loading}
+            onRecheck={() => void verify(verified.key)}
+          />
         </div>
       )}
     </div>
