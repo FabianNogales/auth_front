@@ -102,3 +102,84 @@
   font-size: 0.82rem;
   display: block;
 }
+/* Selector de experimentos como cards */
+.experimentCardGrid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  margin-top: 12px;
+}
+
+.experimentCard {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  gap: 4px 8px;
+  padding: 12px;
+  border: 1px solid #dce3ed;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease;
+}
+
+.experimentCard:hover {
+  border-color: #254ad7;
+  background: #f4f7fd;
+}
+
+.experimentCard input {
+  grid-row: span 2;
+  align-self: start;
+  margin-top: 2px;
+}
+
+.experimentCardSelected {
+  border-color: #254ad7;
+  box-shadow: 0 0 0 3px #dbe4fb;
+  background: #f4f7fd;
+}
+
+.experimentCardId {
+  font-weight: 700;
+  color: #16283f;
+}
+
+.experimentCardName {
+  color: #16283f;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.experimentCardMeta {
+  color: #5b6b82;
+  font-size: 0.78rem;
+  grid-column: 2;
+}
+
+/* <details> por verbo en la distribución HTTP */
+.verbGroup {
+  border: 1px solid #e4e9f1;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-top: 10px;
+}
+.verbGroup > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #16283f;
+  list-style: none;
+  padding: 4px 0;
+}
+.verbGroup > summary::before {
+  content: "▸ ";
+  color: #5b6b82;
+}
+.verbGroup[open] > summary::before {
+  content: "▾ ";
+}

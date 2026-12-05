@@ -10,12 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import table from "../../../shared/styles/dataTable.module.css";
-import { downloadCsv } from "../../experiments/utils/credentialSizes.ts";
-import {
-  latencyRows,
-  latencyCsv,
-  type LatencySource,
-} from "../utils/latencyComparison.ts";
+import { latencyRows, type LatencySource } from "../utils/latencyComparison.ts";
 import { MetricTable } from "./MetricTable.tsx";
 import styles from "./LatencyComparison.module.css";
 
@@ -71,18 +66,6 @@ export function LatencyComparison({
     <section className={table.panel} aria-label="Comparación de latencias">
       <div className={table.toolbar}>
         <h2>Comparación de latencias</h2>
-        <button
-          type="button"
-          disabled={!ready || !hasData}
-          onClick={() =>
-            downloadCsv(
-              "comparacion-latencias.csv",
-              latencyCsv(rows, sources, operation, status),
-            )
-          }
-        >
-          Exportar resultados
-        </button>
       </div>
       {selectedCount === 0 && (
         <p>Selecciona experimentos completados para comparar sus latencias.</p>
@@ -143,7 +126,7 @@ export function LatencyComparison({
           {!valid && (
             <p role="alert" className={styles.warning}>
               Comparación no válida: se registraron {losses} pérdidas o datos
-              incompletos. Esta condición también se incluye en la exportación.
+              incompletos.
             </p>
           )}
           {rows.some((row) => row.n > 0 && row.n < 30) && (
@@ -165,59 +148,53 @@ export function LatencyComparison({
           </p>
           {hasData ? (
             <div
-              className={styles.chartScroll}
+              className={styles.chart}
               role="group"
               aria-label="Gráfico de latencias por mecanismo"
             >
-              <div className={styles.chart}>
-                <ResponsiveContainer width="100%" height={340} minWidth={0}>
-                  <BarChart
-                    data={rows}
-                    accessibilityLayer
-                    margin={{ top: 20, right: 20, bottom: 20, left: 12 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis
-                      dataKey="label"
-                      interval={0}
-                      tick={{ fontSize: 12 }}
-                    />
-                    <YAxis unit=" ms" />
-                    <Tooltip />
-                    <Legend />
-                    <Bar
-                      dataKey="median_ms"
-                      name="Mediana (ms)"
-                      fill="#254ad7"
-                      isAnimationActive={false}
-                      onClick={(entry) => {
-                        const row = rows[entry.originalDataIndex];
-                        if (row?.n) setSelectedMechanism(row.mechanism);
-                      }}
-                    />
-                    <Bar
-                      dataKey="p95_ms"
-                      name="P95 (ms)"
-                      fill="#7c3aed"
-                      isAnimationActive={false}
-                      onClick={(entry) => {
-                        const row = rows[entry.originalDataIndex];
-                        if (row?.n) setSelectedMechanism(row.mechanism);
-                      }}
-                    />
-                    <Bar
-                      dataKey="stddev_ms"
-                      name="Desviación estándar (ms)"
-                      fill="#b65d08"
-                      isAnimationActive={false}
-                      onClick={(entry) => {
-                        const row = rows[entry.originalDataIndex];
-                        if (row?.n) setSelectedMechanism(row.mechanism);
-                      }}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                <BarChart
+                  data={rows}
+                  accessibilityLayer
+                  margin={{ top: 20, right: 20, bottom: 20, left: 12 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="label" interval={0} tick={{ fontSize: 12 }} />
+                  <YAxis unit=" ms" />
+                  <Tooltip />
+                  <Legend />
+                  <Bar
+                    dataKey="median_ms"
+                    name="Mediana (ms)"
+                    fill="#254ad7"
+                    isAnimationActive={false}
+                    onClick={(entry) => {
+                      const row = rows[entry.originalDataIndex];
+                      if (row?.n) setSelectedMechanism(row.mechanism);
+                    }}
+                  />
+                  <Bar
+                    dataKey="p95_ms"
+                    name="P95 (ms)"
+                    fill="#7c3aed"
+                    isAnimationActive={false}
+                    onClick={(entry) => {
+                      const row = rows[entry.originalDataIndex];
+                      if (row?.n) setSelectedMechanism(row.mechanism);
+                    }}
+                  />
+                  <Bar
+                    dataKey="stddev_ms"
+                    name="Desviación estándar (ms)"
+                    fill="#b65d08"
+                    isAnimationActive={false}
+                    onClick={(entry) => {
+                      const row = rows[entry.originalDataIndex];
+                      if (row?.n) setSelectedMechanism(row.mechanism);
+                    }}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           ) : (
             <p>No hay muestras válidas para los filtros seleccionados.</p>
@@ -253,10 +230,7 @@ export function LatencyComparison({
               </tbody>
             </table>
           </div>
-          <p>
-            Selecciona una barra para consultar sus métricas individuales.
-            También puedes usar estos botones:
-          </p>
+          <p>Selecciona una barra para consultar sus métricas individuales.</p>
           <div className={styles.choices}>
             {rows.map((row) => (
               <button

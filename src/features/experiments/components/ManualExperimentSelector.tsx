@@ -1,8 +1,5 @@
 import { useState } from "react";
-import {
-  EXPERIMENT_STATUS_LABELS,
-  mechanismLabel,
-} from "../constants/experiments.ts";
+import { mechanismLabel } from "../constants/experiments.ts";
 import { ExperimentStatusBadge } from "./ExperimentStatusBadge.tsx";
 import styles from "../pages/ManualExperimentPage.module.css";
 import type { Experiment } from "../types/experiment.ts";
@@ -44,36 +41,49 @@ export function ManualExperimentSelector({
 
   return (
     <section className={styles.page} aria-label="Selector de experimento">
-      <div className={styles.field}>
-        <label className={styles.label} htmlFor="manual-experiment">
-          Experimento
-        </label>
-        <select
-          id="manual-experiment"
-          className={styles.select}
-          value={experiment?.id ?? ""}
+      <div className={styles.toolbar}>
+        <h2>Experimentos disponibles</h2>
+        <button
+          type="button"
+          className={`${styles.button} ${styles.secondary}`}
           disabled={loading || pending !== null}
-          onChange={(event) => onSelect(event.target.value)}
+          onClick={() => void run("reload", onReload)}
         >
-          <option value="">Selecciona un experimento PENDING/RUNNING</option>
-          {available.map((item) => (
-            <option key={item.id} value={item.id}>
-              #{item.id} · {item.name} · {mechanismLabel(item.mechanism)} ·{" "}
-              {EXPERIMENT_STATUS_LABELS[item.status]}
-            </option>
-          ))}
-        </select>
+          {loading || pending === "reload"
+            ? "Actualizando…"
+            : "Actualizar listado"}
+        </button>
       </div>
       {error !== null && (
         <p role="alert" className={styles.hint}>
           {error}
         </p>
       )}
+      {available.length === 0 && !loading && (
+        <p className={styles.hint}>No hay experimentos PENDING o RUNNING.</p>
+      )}
+      <div className={styles.cardGrid}>
+        {available.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`${styles.ticketCard} ${experiment?.id === item.id ? styles.ticketCardSelected : ""}`}
+            onClick={() => onSelect(String(item.id))}
+            aria-pressed={experiment?.id === item.id}
+          >
+            <header className={styles.ticketCardHeader}>
+              <strong>#{item.id}</strong>
+              <ExperimentStatusBadge status={item.status} />
+            </header>
+            <h3 className={styles.ticketCardTitle}>{item.name}</h3>
+            <p className={styles.ticketCardMeta}>
+              {mechanismLabel(item.mechanism)}
+            </p>
+          </button>
+        ))}
+      </div>
       {experiment !== null && (
-        <div className={styles.grid}>
-          <div>
-            <ExperimentStatusBadge status={experiment.status} />
-          </div>
+        <div className={styles.grid} style={{ marginTop: 16 }}>
           {experiment.status === "PENDING" && (
             <button
               type="button"
@@ -94,16 +104,6 @@ export function ManualExperimentSelector({
               {pending === "finish" ? "Finalizando…" : "Finalizar experimento"}
             </button>
           )}
-          <button
-            type="button"
-            className={`${styles.button} ${styles.secondary}`}
-            disabled={loading || pending !== null}
-            onClick={() => void run("reload", onReload)}
-          >
-            {loading || pending === "reload"
-              ? "Actualizando…"
-              : "Actualizar listado"}
-          </button>
         </div>
       )}
     </section>

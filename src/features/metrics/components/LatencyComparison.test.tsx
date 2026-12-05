@@ -2,7 +2,6 @@ import { cloneElement, type ReactElement } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { LatencyComparison } from "./LatencyComparison.tsx";
-import { downloadCsv } from "../../experiments/utils/credentialSizes.ts";
 import type { LatencySource } from "../utils/latencyComparison.ts";
 vi.mock("../../experiments/utils/credentialSizes.ts", () => ({
   downloadCsv: vi.fn(),
@@ -74,12 +73,7 @@ it("presenta cuatro mecanismos, tabla, selección individual y exportación", ()
   expect(
     within(detail).getByRole("columnheader", { name: "Fecha" }),
   ).toBeVisible();
-  expect(within(detail).getByRole("cell", { name: "Rechazada" })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Exportar resultados" }));
-  expect(downloadCsv).toHaveBeenCalledWith(
-    "comparacion-latencias.csv",
-    expect.stringContaining('"OAuth 2.0"'),
-  );
+  expect(within(detail).getByRole("cell", { name: "401" })).toBeVisible();
   fireEvent.change(screen.getByLabelText("Respuestas HTTP"), {
     target: { value: "200" },
   });
@@ -108,9 +102,7 @@ it("comunica ausencia de datos y no habilita una exportación vacía", () => {
   expect(
     screen.getByText("Este experimento no tiene datos registrados"),
   ).toBeVisible();
-  expect(
-    screen.getByRole("button", { name: "Exportar resultados" }),
-  ).toBeDisabled();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
 });
 it("identifica las pérdidas y no presenta una carga parcial como comparación completa", () => {
   const { rerender } = render(
@@ -139,7 +131,7 @@ it("identifica las pérdidas y no presenta una carga parcial como comparación c
     "No se muestran resultados parciales",
   );
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Exportar resultados" }),
-  ).toBeDisabled();
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    /No se pudo cargar toda la comparación/i,
+  );
 });

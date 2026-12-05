@@ -8,17 +8,14 @@ import { experimentKeys, mechanismLabel } from "../constants/experiments.ts";
 import { experimentService } from "../services/experimentService.ts";
 import { experimentRoleService } from "../services/experimentRoleService.ts";
 import { revocationComparisonService } from "../services/revocationComparisonService.ts";
-import {
-  credentialSizeRows,
-  credentialSizesCsv,
-  downloadCsv,
-} from "../utils/credentialSizes.ts";
+import { credentialSizeRows } from "../utils/credentialSizes.ts";
 import { httpDistribution } from "../utils/httpDistribution.ts";
 import { privilegeRowsMultiPhase } from "../utils/privilegeComparison.ts";
 import { ComparisonSummary } from "../components/ComparisonSummary.tsx";
 import { HttpDistributionTable } from "../components/HttpDistributionTable.tsx";
 import { RolePhaseComparison } from "../components/RolePhaseComparison.tsx";
 import { UnifiedRevocationComparison } from "../components/UnifiedRevocationComparison.tsx";
+import type { Experiment } from "../types/experiment.ts";
 import styles from "./ExperimentComparisonPage.module.css";
 
 const LatencyComparison = lazy(() =>
@@ -26,6 +23,30 @@ const LatencyComparison = lazy(() =>
     default: module.LatencyComparison,
   })),
 );
+
+function ExperimentCheckboxCard({
+  experiment,
+  checked,
+  onToggle,
+}: {
+  experiment: Experiment;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <label
+      className={`${styles.experimentCard} ${checked ? styles.experimentCardSelected : ""}`}
+      title={`#${experiment.id} · ${experiment.name}`}
+    >
+      <input type="checkbox" checked={checked} onChange={onToggle} />
+      <span className={styles.experimentCardId}>#{experiment.id}</span>
+      <span className={styles.experimentCardName}>{experiment.name}</span>
+      <span className={styles.experimentCardMeta}>
+        {mechanismLabel(experiment.mechanism)} · {experiment.status}
+      </span>
+    </label>
+  );
+}
 
 export function ExperimentComparisonPage() {
   const userId = useSessionStore((state) => state.user?.id);
@@ -147,17 +168,18 @@ export function ExperimentComparisonPage() {
         {experiments.data?.length === 0 && (
           <p>Aún no hay experimentos registrados.</p>
         )}
-        {experiments.data?.map((experiment) => (
-          <label key={experiment.id} className={styles.checkbox ?? ""}>
-            <input
-              type="checkbox"
-              checked={selected.includes(experiment.id)}
-              onChange={() => toggle(experiment.id)}
-            />{" "}
-            #{experiment.id} · {experiment.name} ·{" "}
-            {mechanismLabel(experiment.mechanism)} · {experiment.status}
-          </label>
-        ))}
+        {experiments.data && experiments.data.length > 0 && (
+          <div className={styles.experimentCardGrid}>
+            {experiments.data.map((experiment) => (
+              <ExperimentCheckboxCard
+                key={experiment.id}
+                experiment={experiment}
+                checked={selected.includes(experiment.id)}
+                onToggle={() => toggle(experiment.id)}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       <ComparisonSummary
@@ -202,20 +224,6 @@ export function ExperimentComparisonPage() {
 
       <details className={styles.section} open>
         <summary>Tamaño de credencial</summary>
-        <div className={tableStyles.toolbar}>
-          <button
-            type="button"
-            disabled={!credentialRows.length}
-            onClick={() =>
-              downloadCsv(
-                "tamanos-credencial.csv",
-                credentialSizesCsv(credentialRows),
-              )
-            }
-          >
-            Exportar CSV
-          </button>
-        </div>
         {loadingMetrics && <p role="status">Cargando métricas…</p>}
         {!loadingMetrics && credentialRows.length === 0 && (
           <p className={tableStyles.empty}>

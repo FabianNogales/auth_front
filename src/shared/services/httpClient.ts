@@ -6,5 +6,5 @@ export const httpClient = axios.create({
     Accept: "application/json",
     "Content-Type": "application/json",
   },
-  timeout: 60_000,
+  timeout: 300_000,
 });

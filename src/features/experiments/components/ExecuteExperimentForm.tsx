@@ -22,16 +22,17 @@ export function ExecuteExperimentForm({
   onCancel: () => void;
 }) {
   const [scenario, setScenario] = useState<Scenario>("authentication");
+  const [submitting, setSubmitting] = useState(false); // NUEVO ESTADO LOCAL
   const lab = useLabCredential(experiment, testUser);
+
   useEffect(() => {
     if (testUser === null) return;
     void lab.generate();
-    // lab.generate está memoizado por (experimentId, testUserId, mechanism)
-    // y tiene inFlightRef: llamarlo 2 veces no duplica la request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [experiment.id, testUser?.id]);
 
-  const pending = busy || lab.pending;
+  // Incluimos submitting en el estado pending
+  const pending = busy || lab.pending || submitting;
   const canStart = lab.credential !== null && !pending && !lab.needsPassword;
 
   return (
@@ -39,14 +40,21 @@ export function ExecuteExperimentForm({
       className={styles.form}
       noValidate
       autoComplete="off"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
+        // Ahora es async
         event.preventDefault();
         if (!canStart || lab.credential === null) return;
-        void onRun({
-          email: lab.credential.email,
-          secret: lab.credential.secret,
-          scenario,
-        });
+
+        setSubmitting(true); // Activa el loading al instante
+        try {
+          await onRun({
+            email: lab.credential.email,
+            secret: lab.credential.secret,
+            scenario,
+          });
+        } finally {
+          setSubmitting(false); // Lo apaga cuando termina (éxito o error)
+        }
       }}
     >
       <h2>Ejecutar: {experiment.name}</h2>
@@ -126,7 +134,11 @@ export function ExecuteExperimentForm({
 
       <div className={styles.actions}>
         <button type="submit" disabled={!canStart}>
-          {pending ? "Preparando…" : "Iniciar experimento"}
+          {submitting
+            ? "Ejecutando…"
+            : pending
+              ? "Preparando…"
+              : "Iniciar experimento"}
         </button>
         <button
           type="button"
